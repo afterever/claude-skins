@@ -15,8 +15,7 @@ so that taking an upstream release is a merge, a version bump and a test run.
 | A built-in `cupertino` skin and a first-run look | the last commit on `afterever` | Never: it is my taste |
 
 `afterever` = upstream `main` + the `promptFg`/`promptBg` commits + the personal commit. Last merged
-with upstream `main` at `a4cdb19` (2026-11-22, version `0.5.16-afterever.20261122`). Upstream `v0.5.16` is
-still its latest release; `main` is ahead of it, and the fork now carries those unreleased commits.
+with upstream `v0.6.0` (`c9b0ef4`) on 2026-12-23, version `0.6.0.20261223`.
 
 The `promptFg`/`promptBg` commits extend lines upstream's `border` slot also touches, so a merge
 conflicts in the same places each time: `types/index.d.ts`, `hooks/custom.ts`, `hooks/light.ts`,
@@ -28,7 +27,7 @@ drops upstream's other changes in the same file) and read each hunk before keepi
 The personal commit is made of new files plus a few one-line edits, so it rarely conflicts:
 
 - new: `hooks/first-run.ts`, `hooks/themes/cupertino.ts`, `tests/first-run.test.ts`, this file
-- one line each: `hooks/themes/index.ts` (import and append `cupertino`), `hooks/register.tsx` (import and call `seedFirstRun($)` first in `load`), `.claude-plugin/plugin.json` (the version suffix)
+- one line each: `hooks/themes/index.ts` (import and append `cupertino`), `hooks/register.tsx` (import and call `seedFirstRun($)` first in `load`), `.claude-plugin/plugin.json` (the date on the version)
 - two test lines: `tests/logic.test.ts` (the built-in skin count) and `tests/rows.test.tsx` (one import and one assertion that the pinned test saw the seed)
 
 `DEFAULT_PREFS` is deliberately **not** edited. Upstream's tests treat it as the reference, and
@@ -51,12 +50,14 @@ git merge origin/main                      # a merge, not a rebase: nobody has t
 Resolve any conflicts (see "Conflicts" below), then:
 
 1. **Bump the version** in `.claude-plugin/plugin.json` to the upstream version plus the date of
-   the build: `0.5.17-afterever.20261215` (`afterever.YYYYMMDD`). A second build on the same day
-   adds a counter: `0.5.17-afterever.20261215.1`. Both sort above the older suffixes (`.2`, `.3`,
-   and any earlier date). Tag the pushed commit `v<version>` (`v0.5.16-afterever.20261123`) and make a
-   GitHub release on the fork as a marker; the install still reads the `afterever` branch, not the tag. This is not cosmetic: Claude Code's plugin cache is keyed by version
+   the build: `0.6.0.20261223` (`x.y.z.YYYYMMDD`, no letters; builds up to 2026-11-23 were
+   `x.y.z-afterever.YYYYMMDD`). A second build on the same day adds a counter:
+   `0.6.0.20261223.1`. Tag the pushed commit `v<version>` and make a GitHub release on the fork
+   as a marker; the install still reads the `afterever` branch, not the tag. The bump is not
+   cosmetic: Claude Code's plugin cache is keyed by version
    (`~/.claude/plugins/cache/<marketplace>/skins/<version>`), so an unchanged version can look
-   like "nothing new" and never be fetched.
+   like "nothing new" and never be fetched. The mod's own update check compares plain `x.y.z`
+   only, so a fork version never nags about upstream releases.
 2. **Run the checks** from the repo root (Git Bash). All three must be clean:
    ```
    claude plugin test . 2>&1 | grep -E "\(fail\)|^ *[0-9]+ (pass|fail)"      # expect 0 fail
@@ -78,7 +79,8 @@ Upstream touched these files only a handful of times a month, so most releases m
 | `tests/logic.test.ts`: `expect(SKINS.length).toBe(N)` | Upstream added a skin. Set it to upstream's count plus one (mine is the extra). |
 | `hooks/themes/index.ts` | Keep upstream's list and keep `cupertino` last. |
 | `hooks/register.tsx` around `load` | Keep upstream's code and keep the `seedFirstRun($)` line first in `load`. |
-| `.claude-plugin/plugin.json` version | Take upstream's number and add the suffix again. |
+| `.claude-plugin/plugin.json` version | Take upstream's number and add the date again. |
+| `promptRow` in `hooks/rows.tsx` and its call in `hooks/register.tsx` | Upstream's parameters come first (`images`, `sentAt`), mine (`columns`) stays last. The plate returns early, so anything upstream adds around the outlined prompt (0.6.0's send time) has to be added to the plate too; no conflict marker shows that. Upstream replaced the `wrapLines` import in 0.6.0, so check the plate's imports. |
 | `border` / `promptFg` / `promptBg` files (`hooks/skin.ts`, `custom.ts`, `light.ts`, `rows.tsx`, `settings.tsx`, `types/index.d.ts`, tests) | Only if upstream changed these. See "When #101 is merged or reshaped". |
 | A new upstream test fails because of the first-run seed | A test with its own store that asserts "nothing saved yet". Fix it as `tests/rows.test.tsx` was fixed: expect `FIRST_RUN_PREFS` there. |
 
@@ -103,7 +105,7 @@ personal commit needs on top, and then ask whether the fork is still worth keepi
   `afterever`. The owner's process: an issue with lettered options, an answer by letter, then a
   PR whose body has "What changed / Checked locally / Things you may want a different way"; the
   commit title is `feat: …` or `fix: …`.
-- **A change only I want** goes straight on `afterever` with a `chore:` title, and bumps the suffix.
+- **A change only I want** goes straight on `afterever` with a `chore:` title, and bumps the date on the version.
 - **Another look value on a fresh install**: edit `FIRST_RUN_PREFS` in `hooks/first-run.ts`. It
   only affects machines with nothing saved. A machine that already has prefs keeps them, so change
   those there with `/skin`.
@@ -114,7 +116,7 @@ personal commit needs on top, and then ask whether the fork is still worth keepi
 ## How a machine installs it
 
 The `skins` entry in `afterever/claude-craftkits` (`.claude-plugin/marketplace.json`) is
-`{ "source": "github", "repo": "afterever/claude-skins", "ref": "afterever" }`, so the plugin ID is
+`{ "source": "url", "url": "https://github.com/afterever/claude-skins.git", "ref": "afterever" }`, so the plugin ID is
 `skins@afterever-mods`.
 
 ```
